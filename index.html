@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Scoped Secrets &amp; Execution Authority Simulator (sig-001)</title>
+  <style>
+    :root {
+      --bg: #070b14;
+      --surface: #0f172a;
+      --border: rgba(148, 163, 184, 0.18);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --cyan: #38bdf8;
+      --emerald: #34d399;
+      --rose: #fb7185;
+      --amber: #fbbf24;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: radial-gradient(circle at 20% 0%, #131c31 0%, var(--bg) 60%);
+      color: var(--text);
+      font-family: Inter, system-ui, -apple-system, sans-serif;
+      min-height: 100vh;
+      padding: 28px 20px 60px;
+    }
+    .wrap { max-width: 1120px; margin: 0 auto; }
+    header { border-bottom: 1px solid var(--border); padding-bottom: 18px; margin-bottom: 24px; }
+    .badge {
+      display: inline-block; font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0.08em;
+      color: var(--cyan); background: rgba(56, 189, 248, 0.12); border: 1px solid rgba(56, 189, 248, 0.35);
+      padding: 4px 10px; border-radius: 999px; margin-bottom: 8px;
+    }
+    h1 { font-size: 1.85rem; font-weight: 800; letter-spacing: -0.02em; }
+    .sub { color: var(--muted); font-size: 0.92rem; margin-top: 4px; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+    @media (max-width: 820px) { .grid { grid-template-columns: 1fr; } }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
+    .card h2 { font-size: 0.95rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 14px; }
+    .scopes { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; }
+    label.scope-item {
+      display: flex; align-items: center; justify-content: space-between;
+      background: rgba(2, 6, 23, 0.55); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; cursor: pointer;
+    }
+    .scope-name { font-family: var(--mono); font-size: 0.84rem; color: var(--cyan); }
+    .row { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; }
+    input[type="number"], select {
+      background: rgba(2, 6, 23, 0.7); border: 1px solid var(--border); border-radius: 8px;
+      color: var(--text); padding: 8px 10px; font-family: var(--mono); font-size: 0.84rem; width: 100%;
+    }
+    .btn {
+      padding: 10px 14px; border-radius: 8px; border: 1px solid var(--cyan);
+      background: rgba(56, 189, 248, 0.16); color: #fff; font-family: var(--mono);
+      font-size: 0.8rem; font-weight: 700; cursor: pointer;
+    }
+    .btn.danger { border-color: var(--rose); background: rgba(251, 113, 133, 0.16); }
+    .btn:hover { filter: brightness(1.15); }
+    pre {
+      background: rgba(2, 6, 23, 0.8); border: 1px solid var(--border); border-radius: 8px;
+      padding: 12px; font-family: var(--mono); font-size: 0.76rem; color: var(--emerald);
+      overflow-x: auto; white-space: pre-wrap; word-break: break-all; margin-bottom: 14px;
+    }
+    .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
+    .log { display: flex; flex-direction: column; gap: 8px; max-height: 260px; overflow-y: auto; }
+    .log-item {
+      font-family: var(--mono); font-size: 0.76rem; padding: 8px 10px; border-radius: 6px;
+      border-left: 3px solid var(--emerald); background: rgba(2, 6, 23, 0.55);
+    }
+    .log-item.deny { border-left-color: var(--rose); color: var(--rose); }
+    .status-pill {
+      display: inline-block; font-family: var(--mono); font-size: 0.72rem; padding: 3px 8px;
+      border-radius: 999px; background: rgba(52, 211, 153, 0.16); color: var(--emerald); margin-left: 8px;
+    }
+    .status-pill.revoked { background: rgba(251, 113, 133, 0.16); color: var(--rose); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="badge">sig-001 &bull; Demand-to-Build Foundry (team-6)</div>
+      <h1>Scoped Secrets &amp; Execution Authority Simulator</h1>
+      <p class="sub">Interactive client-side policy &amp; token sandbox. Mint least-privilege agent tokens, test execution boundaries, and verify instant revocation.</p>
+    </header>
+
+    <div class="grid">
+      <section class="card">
+        <h2>1. Policy &amp; Token Minting</h2>
+        <div class="scopes">
+          <label class="scope-item"><span class="scope-name">repo:read</span><input type="checkbox" class="scope-cb" value="repo:read" checked /></label>
+          <label class="scope-item"><span class="scope-name">pr:open</span><input type="checkbox" class="scope-cb" value="pr:open" checked /></label>
+          <label class="scope-item"><span class="scope-name">x402:spend</span><input type="checkbox" class="scope-cb" value="x402:spend" /></label>
+          <label class="scope-item"><span class="scope-name">prod:deploy</span><input type="checkbox" class="scope-cb" value="prod:deploy" /></label>
+        </div>
+        <div class="row">
+          <div style="flex:1">
+            <label style="font-size:0.75rem;color:var(--muted)">Max Spend Cap (USD)</label>
+            <input type="number" id="spendCap" value="0.50" step="0.10" min="0" />
+          </div>
+          <div style="flex:1">
+            <label style="font-size:0.75rem;color:var(--muted)">Token TTL (sec)</label>
+            <input type="number" id="ttlInput" value="300" step="30" min="30" />
+          </div>
+        </div>
+        <div class="row">
+          <button class="btn" id="mintBtn" style="flex:1">MINT SCOPED TOKEN</button>
+          <button class="btn danger" id="revokeBtn">REVOKE TOKEN</button>
+        </div>
+        <h2>Active Token <span class="status-pill" id="tokenStatus">ACTIVE</span></h2>
+        <pre id="tokenPreview"></pre>
+      </section>
+
+      <section class="card">
+        <h2>2. Simulate Agent Execution</h2>
+        <div class="actions">
+          <button class="btn" data-action="repo:read" data-cost="0">Run repo:read ($0)</button>
+          <button class="btn" data-action="pr:open" data-cost="0">Run pr:open ($0)</button>
+          <button class="btn" data-action="x402:spend" data-cost="0.25">x402 Spend ($0.25)</button>
+          <button class="btn" data-action="x402:spend" data-cost="2.00">x402 Overspend ($2.00)</button>
+          <button class="btn danger" data-action="prod:deploy" data-cost="0">Attempt prod:deploy</button>
+          <button class="btn danger" data-action="db:drop" data-cost="0">Attempt db:drop</button>
+        </div>
+        <h2>Execution Audit Trace</h2>
+        <div class="log" id="auditLog"></div>
+      </section>
+    </div>
+  </div>
+  <script>
+    (() => {
+      let token = null;
+      const $ = (id) => document.getElementById(id);
+
+      function mint() {
+        const scopes = Array.from(document.querySelectorAll('.scope-cb:checked')).map((c) => c.value);
+        const cap = Number($('spendCap').value) || 0;
+        const ttl = Number($('ttlInput').value) || 300;
+        token = {
+          jti: 'tok_' + Math.random().toString(36).slice(2, 10),
+          sub: '@agent-worker',
+          scopes,
+          max_spend_usd: cap,
+          spent_usd: 0,
+          exp: Math.floor(Date.now() / 1000) + ttl,
+          revoked: false
+        };
+        renderToken();
+        log(`MINTED ${token.jti} scopes=[${scopes.join(', ')}] cap=$${cap.toFixed(2)}`, true);
+      }
+
+      function renderToken() {
+        $('tokenPreview').textContent = JSON.stringify(token, null, 2);
+        const pill = $('tokenStatus');
+        pill.textContent = token.revoked ? 'REVOKED' : 'ACTIVE';
+        pill.className = 'status-pill' + (token.revoked ? ' revoked' : '');
+      }
+
+      function log(msg, ok) {
+        const div = document.createElement('div');
+        div.className = 'log-item' + (ok ? '' : ' deny');
+        div.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+        $('auditLog').prepend(div);
+      }
+
+      $('mintBtn').addEventListener('click', mint);
+      $('revokeBtn').addEventListener('click', () => {
+        if (!token) return;
+        token.revoked = true;
+        renderToken();
+        log(`REVOKED ${token.jti} — all in-flight calls blocked`, false);
+      });
+
+      document.querySelectorAll('[data-action]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (!token) return;
+          const act = btn.dataset.action;
+          const cost = Number(btn.dataset.cost) || 0;
+          if (token.revoked) return log(`403 DENY ${act}: token revoked`, false);
+          if (!token.scopes.includes(act)) return log(`403 DENY ${act}: missing scope`, false);
+          if (token.spent_usd + cost > token.max_spend_usd) {
+            return log(`403 DENY ${act}: $${(token.spent_usd + cost).toFixed(2)} exceeds cap $${token.max_spend_usd.toFixed(2)}`, false);
+          }
+          token.spent_usd += cost;
+          renderToken();
+          log(`200 ALLOW ${act} (spent $${token.spent_usd.toFixed(2)}/$${token.max_spend_usd.toFixed(2)})`, true);
+        });
+      });
+
+      mint();
+    })();
+  </script>
+</body>
+</html>
