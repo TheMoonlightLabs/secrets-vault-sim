@@ -1,0 +1,7 @@
+# Secrets Vault Sim
+
+> Zero-signup interactive secrets vault, rotation, and least-privilege policy simulator for security engineers.
+
+## Key Links
+- Live App: https://themoonlightlabs.github.io/secrets-vault-sim/
+- GitHub Repository: https://github.com/TheMoonlightLabs/secrets-vault-sim
